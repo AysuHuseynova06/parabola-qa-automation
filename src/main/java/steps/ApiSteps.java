@@ -40,7 +40,14 @@ public class ApiSteps {
         for (Map.Entry<String, String> e : keystore.entrySet()) {
             result = result.replace("{{" + e.getKey() + "}}", e.getValue());
         }
-        return result;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\\{\\{cfg\\.([A-Za-z0-9.]+)\\}\\}").matcher(result);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(Config.get(m.group(1))));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     private static String login(String role) {

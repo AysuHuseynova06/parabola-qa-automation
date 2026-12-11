@@ -334,3 +334,213 @@ Feature: Tələbə qrupları API
     When Send "POST" method
     Then Check response code is "200"
     And Check in database that query "SELECT status FROM group_members WHERE id = {{requestId}}" returns "REJECTED"
+
+  @api @negative
+  Scenario: Tələbənin tələbə qrupu yarada bilməməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "student"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "403"
+
+  @api @negative
+  Scenario: 8 simvoldan az kodla sorğunun göndərilməməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "student"
+    And Add endpoint "/groups/join"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "groupCode": "ABC12" }
+      """
+    When Send "POST" method
+    Then Check response code is "400"
+
+  @api @negative
+  Scenario: Müəllimin qrupa üzvlük sorğusu göndərə bilməməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "groupCode" jsonpath value from response and store as keystore "groupCode"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher2"
+    And Add endpoint "/groups/join"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "groupCode": "{{groupCode}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "403"
+
+  @api @positive
+  Scenario: Müəllimin tələbənin sorğusunu rədd etməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "groupCode" jsonpath value from response and store as keystore "groupCode"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "student"
+    And Add endpoint "/groups/join"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "groupCode": "{{groupCode}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "id" jsonpath value from response and store as keystore "requestId"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/members/{{requestId}}/reject"
+    When Send "POST" method
+    Then Check response code is "200"
+    And Check response field "status" equals "REJECTED"
+
+  @api @positive
+  Scenario: Müəllimin gözləyən sorğular siyahısını görməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/pending-members"
+    When Send "GET" method
+    Then Check response code is "200"
+
+  @api @positive
+  Scenario: Müəllimin öz qruplarını görməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/my"
+    When Send "GET" method
+    Then Check response code is "200"
+
+  @api @positive
+  Scenario: Tələbənin göndərdiyi sorğuları görməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "student"
+    And Add endpoint "/groups/my-requests"
+    When Send "GET" method
+    Then Check response code is "200"
+
+  @api @positive
+  Scenario: Təsdiqlənmiş tələbənin qrupun üzv siyahısında görünməsi
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "groupCode" jsonpath value from response and store as keystore "groupCode"
+    And Get "id" jsonpath value from response and store as keystore "groupId"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "student"
+    And Add endpoint "/groups/join"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "groupCode": "{{groupCode}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "id" jsonpath value from response and store as keystore "requestId"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/members/{{requestId}}/approve"
+    When Send "POST" method
+    Then Check response code is "200"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/{{groupId}}/members"
+    When Send "GET" method
+    Then Check response code is "200"
+    And Check response field "[0].status" equals "APPROVED"
+
+  @api @positive
+  Scenario: Tələbənin e-poçtla qrupa birbaşa əlavə olunması
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "id" jsonpath value from response and store as keystore "groupId"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/{{groupId}}/members/bulk-by-email"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "emails": ["{{cfg.student.email}}"] }
+      """
+    When Send "POST" method
+    Then Check response code is "200"
+    And Check response field "added" equals "1"
+
+  @api @negative
+  Scenario: Səhv formatlı e-poçtun qrupa əlavə olunmaması
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "name": "API-auto-{{unique}}" }
+      """
+    When Send "POST" method
+    Then Check response code is "201"
+    And Get "id" jsonpath value from response and store as keystore "groupId"
+    Given Define new request
+    And Add base url "https://test.parabola.az/parabola"
+    And Add bearer token of "teacher1"
+    And Add endpoint "/groups/{{groupId}}/members/bulk-by-email"
+    And Add header key "Content-Type" and value "application/json"
+    And Add request body:
+      """
+      { "emails": ["salam"] }
+      """
+    When Send "POST" method
+    Then Check response code is "200"
+    And Check response field "failed" equals "1"
